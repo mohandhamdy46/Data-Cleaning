@@ -1,39 +1,44 @@
-df <- read.csv("House_Price.csv", na.strings = c("", " ", "NA", "N/A", "NaN", "null"))
-
-cat("Initial Dimensions (Rows, Columns):", dim(df), "\n")
+# 1. Read Dataset and Inspect Dimensions & Data Types
+df <- read.csv("House_Price.csv")
+rows_before <- nrow(df)
+cat("Dimensions before cleaning:", dim(df), "\n")
 str(df)
+
+# 2. Descriptive Statistics
 summary(df)
 
-rows_before <- nrow(df)
-cat("Row count BEFORE cleaning:", rows_before, "\n")
-
-# 1. Remove duplicate rows
+# 3. Detect and Remove Duplicate Records
 num_duplicates <- sum(duplicated(df))
 cat("Duplicate rows found:", num_duplicates, "\n")
 df <- df[!duplicated(df), ]
 
-# 2. Check and remove missing values (NA, NaN, blank)
-missing_counts <- colSums(is.na(df) | sapply(df, is.nan))
+# 4. Detect Missing Values (NA and empty strings) and Remove Incomplete Rows
+missing_counts <- sapply(df, function(x) sum(is.na(x) | trimws(as.character(x)) == ""))
 cat("Missing values per column:\n")
 print(missing_counts)
 df <- na.omit(df)
 
-# 3. Inspect outliers using boxplots
+# 5. Column Selection Justification
+# Justification: All 8 columns (Price, Bedrooms, Bathrooms, Living_Area, Land_Area,
+# Floors, Condition, Year_Built) are retained because every attribute directly
+# impacts property valuation and downstream modeling; no columns are excluded.
+
+# 6. Outlier Detection (Boxplots) & Domain Justification
 par(mfrow = c(2, 4))
 for (col in names(df)) {
-  boxplot(df[[col]], main = col, ylab = col, col = "lightblue", border = "darkblue")
+  boxplot(df[[col]], main = col, col = "lightblue")
 }
 par(mfrow = c(1, 1))
 
-# 4. Remove anomalies and non-integer (decimal) values in Bathrooms & Floors
-df <- subset(df, Bedrooms > 0 & Bedrooms <= 10 & Bathrooms > 0)
+# Outlier Justification:
+# - Extreme impossible data-entry errors (e.g., 33 bedrooms, 0 bedrooms/bathrooms,
+#   and fractional bathroom/floor entries) are removed to ensure logical consistency.
+# - High values in Price and Living_Area are retained as valid luxury properties
+#   (mansions/large estates) rather than measurement errors.
+df <- subset(df, Bedrooms > 0 & Bedrooms <= 15 & Bathrooms > 0)
 df <- subset(df, Bathrooms %% 1 == 0 & Floors %% 1 == 0)
 
-# 5. Report final row count and save cleaned CSV
+# 7. Row Count Comparison & Export Cleaned CSV
 rows_after <- nrow(df)
-cat("Row count AFTER cleaning:", rows_after, "\n")
-cat("Total rows removed:", rows_before - rows_after, "\n")
-cat("Excluded columns: None\n")
-
+cat("Rows before:", rows_before, "| Rows after:", rows_after, "\n")
 write.csv(df, "House_Price_Cleaned.csv", row.names = FALSE)
-cat("Saved cleaned dataset to 'House_Price_Cleaned.csv'\n")
